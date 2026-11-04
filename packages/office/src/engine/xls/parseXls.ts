@@ -9,7 +9,7 @@ import { parseXlsCore } from './parseXlsCore';
 /** 通过统一运行时合同解析 XLS，并逐张输出工作表和资源。 */
 export const runXlsParser: OfficeFormatParser = async (
   file,
-  { signal },
+  { signal, numberLocale },
   sink,
 ) => {
   sink.progress({
@@ -20,6 +20,7 @@ export const runXlsParser: OfficeFormatParser = async (
   const input = await file.arrayBuffer();
   throwIfParseAborted(signal);
   const result = await parseXlsCore(input, {
+    numberLocale,
     checkpoint: async (progress) => {
       throwIfParseAborted(signal);
       if (progress) sink.progress(progress);
@@ -39,7 +40,10 @@ export const runXlsParser: OfficeFormatParser = async (
 };
 
 /** 在纯浏览器中解析未加密的 Excel 97–2003 BIFF8 工作簿。 */
-export async function parseXls(file: File): Promise<SpreadsheetWorkbook> {
+export async function parseXls(
+  file: File,
+  numberLocale?: string,
+): Promise<SpreadsheetWorkbook> {
   const documentSession = createOfficeDocumentSession();
   const assembler = new XlsDocumentAssembler(new ResourceRegistry());
   let target: SpreadsheetWorkbook | undefined;
@@ -49,6 +53,7 @@ export async function parseXls(file: File): Promise<SpreadsheetWorkbook> {
       {
         documentSessionId: documentSession.id,
         signal: documentSession.signal,
+        numberLocale,
       },
       {
         progress: () => undefined,

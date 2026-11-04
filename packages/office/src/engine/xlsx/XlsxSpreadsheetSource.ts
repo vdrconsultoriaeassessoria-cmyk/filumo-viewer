@@ -544,11 +544,13 @@ export async function createXlsxSpreadsheetSourceFromArchive(
   archive: ProfiledXlsxArchive,
   sessionId: string,
   signal?: AbortSignal,
+  numberLocale?: string,
 ) {
   const { context, profile } = await readXlsxStructure(
     archive,
     sessionId,
     signal,
+    numberLocale,
   );
   return {
     source: new XlsxSpreadsheetSource(context),
@@ -565,6 +567,7 @@ export const tryCreateXlsxSourcePreview: OfficeSourcePreviewFactory = async (
     emitPartial,
     resourcePolicy,
     workerSourceClient,
+    numberLocale,
   },
 ) => {
   emitProgress({
@@ -583,6 +586,7 @@ export const tryCreateXlsxSourcePreview: OfficeSourcePreviewFactory = async (
       archive,
       documentSession.id,
       documentSession.signal,
+      numberLocale,
     );
     source = created.source;
     if (!created.profile.requiresSource) {
@@ -599,6 +603,7 @@ export const tryCreateXlsxSourcePreview: OfficeSourcePreviewFactory = async (
         {
           signal: documentSession.signal,
           onProgress: emitProgress,
+          numberLocale,
         },
       );
       if (!opened.available || opened.source.kind !== 'xlsx') return undefined;
@@ -648,6 +653,7 @@ export async function createXlsxSpreadsheetSource(
   sessionId: string,
   signal?: AbortSignal,
   resourcePolicy?: OfficeArchiveResourcePolicy,
+  numberLocale?: string,
 ) {
   const archive = await profileXlsxArchive(file, signal, resourcePolicy);
   try {
@@ -655,6 +661,7 @@ export async function createXlsxSpreadsheetSource(
       archive,
       sessionId,
       signal,
+      numberLocale,
     );
   } catch (error) {
     await archive.reader.close();

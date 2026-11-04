@@ -24,6 +24,8 @@ export type RuntimeContext = {
   signal: AbortSignal;
   /** 当前解析会话采用的可选资源上限。 */
   resourcePolicy?: OfficeParseResourcePolicy;
+  /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+  numberLocale?: string;
 };
 
 /** 定义解析运行时输出分块结果时调用的接收接口。 */

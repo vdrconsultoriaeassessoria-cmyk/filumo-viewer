@@ -28,6 +28,10 @@ export type XlsxPackageContext = {
   styles: StyleBook;
   /** 当前文档使用的主题颜色和字体配置。 */
   theme: OfficeTheme;
+  /** 工作簿是否使用 1904 日期系统。 */
+  date1904: boolean;
+  /** 未由格式 LCID 指定时使用的数字格式语言。 */
+  numberLocale?: string;
   /** 支持按索引批量读取的共享字符串源。 */
   sharedStrings: XlsxSharedStringSource;
   /** 按源顺序排列的轻量描述信息。 */

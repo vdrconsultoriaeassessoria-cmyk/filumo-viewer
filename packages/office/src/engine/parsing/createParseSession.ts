@@ -165,6 +165,7 @@ function createParseSession(
           emitProgress,
           emitPartial: emitSourcePreviewPartial,
           resourcePolicy,
+          numberLocale: options.numberLocale,
           workerSourceClient,
         };
         let sourceHandle: OfficeFileViewerPreviewHandle | undefined;
@@ -187,6 +188,7 @@ function createParseSession(
             emitProgress,
             emitPartial: emitSourcePreviewPartial,
             resourcePolicy,
+            numberLocale: options.numberLocale,
           });
         }
         if (sourceHandle) {
@@ -233,6 +235,7 @@ function createParseSession(
               documentSessionId: documentSession.id,
               signal: documentSession.signal,
               resourcePolicy,
+              numberLocale: options.numberLocale,
             },
             sessionAdapter.sink,
           );
@@ -248,6 +251,7 @@ function createParseSession(
               documentSessionId: documentSession.id,
               signal: documentSession.signal,
               resourcePolicy,
+              numberLocale: options.numberLocale,
             },
             sessionAdapter.sink,
           );
@@ -260,6 +264,7 @@ function createParseSession(
             documentSessionId: documentSession.id,
             signal: documentSession.signal,
             resourcePolicy,
+            numberLocale: options.numberLocale,
           },
           sessionAdapter.sink,
         );

@@ -124,6 +124,7 @@ export class WorkerSourceHost {
         message.kind,
         message.resourcePolicy,
         controller.signal,
+        message.numberLocale,
       );
       if (!available || !this.active) {
         this.post({
@@ -166,6 +167,7 @@ export class WorkerSourceHost {
       { type: 'source-open' }
     >['resourcePolicy'],
     signal: AbortSignal,
+    numberLocale?: string,
   ) {
     if (kind === 'docx') {
       const archive = await profileDocxArchive(file, signal, resourcePolicy);
@@ -217,6 +219,7 @@ export class WorkerSourceHost {
         archive,
         this.activeDocumentSessionId!,
         signal,
+        numberLocale,
       );
       if (!created.profile.requiresSource) {
         await created.source.dispose();

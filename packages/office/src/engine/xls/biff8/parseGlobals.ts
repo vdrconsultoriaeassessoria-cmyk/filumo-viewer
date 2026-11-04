@@ -20,7 +20,7 @@ import {
   BIFF8_VERSION,
   DEFAULT_BIFF8_PALETTE,
 } from './constants';
-import { BUILTIN_NUMBER_FORMATS } from './numberFormats';
+import { BUILTIN_NUMBER_FORMATS } from '../../numberFormat/builtin';
 import { readBiff8SharedStrings, readBiff8UnicodeString } from './strings';
 
 function validateGlobalsBof(stream: Uint8Array) {

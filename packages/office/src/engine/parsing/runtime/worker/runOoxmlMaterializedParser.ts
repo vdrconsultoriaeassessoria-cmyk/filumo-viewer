@@ -75,9 +75,10 @@ async function parseXlsxMaterialized(
   file: File,
   signal: AbortSignal,
   output: OoxmlMaterializedOutput,
+  numberLocale?: string,
 ): Promise<SpreadsheetWarning[] | undefined> {
   const { parseXlsx } = await import('../../../xlsx/parseXlsx');
-  const workbook = await parseXlsx(file, signal);
+  const workbook = await parseXlsx(file, signal, undefined, numberLocale);
   throwIfAborted(signal);
   const { sheets, warnings, resources: _resources, ...metadata } = workbook;
   await output.spreadsheetMetadata(metadata);
@@ -110,6 +111,7 @@ export async function runOoxmlMaterializedParser(
   kind: OoxmlMaterializedKind,
   signal: AbortSignal,
   output: OoxmlMaterializedOutput,
+  numberLocale?: string,
 ): Promise<SpreadsheetWarning[] | undefined> {
   output.progress({
     stage: 'content',
@@ -121,7 +123,7 @@ export async function runOoxmlMaterializedParser(
     return undefined;
   }
   if (kind === 'xlsx') {
-    return parseXlsxMaterialized(file, signal, output);
+    return parseXlsxMaterialized(file, signal, output, numberLocale);
   }
   await parsePptxMaterialized(file, signal, output);
   return undefined;

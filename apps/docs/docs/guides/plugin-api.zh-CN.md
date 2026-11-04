@@ -24,6 +24,7 @@ Worker 策略按格式区分；Code 的高亮依赖 Worker，关闭时仍保留�
 | `onHyperlinkActivate` | `(event: OfficeHyperlinkActivateEvent) => void`                                                                                                                             | OfficeHyperlinkActivateEvent；可用 preventDefault() 接管导航。 |
 | `worker`              | `'auto' \| 'always' \| 'never'`                                                                                                                                             | auto；Code 无 Worker 时保留原文而不在主线程着色                |
 | `workerFactory`       | `() => Worker`                                                                                                                                                              | 未指定；使用包内 ESM Worker                                    |
+| `numberLocale`        | `string`                                                                                                                                                                    | 未指定；默认 en-US，电子表格数字格式的 BCP 47 语言             |
 | `resourcePolicy`      | `{ maxFileBytes?: number; timeoutMs?: number; maxArchiveEntries?: number; maxArchiveEntryBytes?: number; maxArchiveInflatedBytes?: number; maxCompressionRatio?: number; }` | 可选；Office 压缩包与解析预算，区别于通用读取策略              |
 
 [本包 README 与公开类型](https://github.com/gyxing/filumo-viewer/tree/master/packages/office#readme)

@@ -51,6 +51,7 @@ import {
   columnIndexToLabel,
   decodeMojibake,
   excelWidthToPx,
+  formatNumericCellValue,
   parseCellRef,
   parseRange,
   pointToPx,
@@ -71,6 +72,10 @@ export type MaterializedXlsxPackageState = {
   mediaByName: Record<string, string>;
   /** 当前文档使用的主题颜色和字体配置。 */
   theme: OfficeTheme;
+  /** 工作簿是否使用 1904 日期系统。 */
+  date1904: boolean;
+  /** 未由格式 LCID 指定时使用的数字格式语言。 */
+  numberLocale?: string;
 };
 
 /** 解析工作表尺寸时允许补充渲染的最大空白行数。 */
@@ -743,13 +748,22 @@ export function parseMaterializedXlsxSheet(
     const value = readCellValue(cellNode, sharedStrings);
     const formula = textContent(childByLocalName(cellNode, 'f'));
     const cellImageId = readWpsCellImageId(formula, value.value);
+    const cellType = attr(cellNode, 't');
+    const displayValue = cellImageId
+      ? ''
+      : cellType === undefined || cellType === 'n'
+      ? formatNumericCellValue(value.rawValue, styleId, styleBook, {
+          date1904: packageState.date1904,
+          numberLocale: packageState.numberLocale,
+        })
+      : value.value;
     const cell: XlsxCell = applyStaticXlsxFormulaHyperlink({
       ref,
       rowIndex: address.row,
       columnIndex: address.column,
-      value: cellImageId ? '' : value.value,
+      value: displayValue,
       rawValue: value.rawValue,
-      type: attr(cellNode, 't'),
+      type: cellType,
       styleId,
       style: resolveStyle(styleId, styleBook),
       formula: formula || undefined,

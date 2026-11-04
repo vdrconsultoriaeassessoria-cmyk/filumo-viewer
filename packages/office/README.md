@@ -82,9 +82,12 @@ Replace sample URLs with accessible files, or pass a File from a file-selection 
 | `media`               | Not explicitly disabled; external media off | false disables media; allowExternal and download can be configured.                              |
 | `onWarning`           | Unset                                       | Receives font, format and parsing warnings; does not establish integration-test success.         |
 | `onHyperlinkActivate` | Default link handling                       | Receives a link transaction; call the event's preventDefault for host handling.                  |
+| `numberLocale`        | en-US                                       | BCP 47 locale for spreadsheet number formats; use pt-BR for R$ 1.234.567,89.                     |
 | `resourcePolicy`      | Shared and format policies                  | Limits file bytes and timeouts, plus archive entries, decompressed bytes and compression ratios. |
 
 See the public declarations and source for complete types. Features cannot be enabled by guessing undocumented option names.
+
+Spreadsheet number formats use `numberLocale` for decimal and group separators and for locale currency symbols. The default `en-US` keeps cells without a numeric format unchanged; pass `numberLocale: 'pt-BR'` to render `R$ 1.234.567,89`, `12,34%` and `04/11/2026`. When `numberLocale` is omitted, a format code with `[$SYM-LCID]` supplies its own locale; an explicit `numberLocale` overrides it. Text, boolean and error cells keep their original display, and `rawValue` keeps the source numeric text.
 
 ## Formats, fonts and resource boundaries
 

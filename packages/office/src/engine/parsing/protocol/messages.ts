@@ -107,6 +107,8 @@ type ParseMainToWorkerMessage =
       sequence: number;
       /** 交由 Worker 内部读取的原始文件，避免主线程提前物化缓冲区。 */
       file: File;
+      /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+      numberLocale?: string;
     }
   | {
       /** 用于区分联合类型分支的类型标识。 */
@@ -421,6 +423,8 @@ type SourceMainToWorkerMessage =
       file: File;
       /** 宿主可选的资源保护策略。 */
       resourcePolicy?: OfficeParseResourcePolicy;
+      /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+      numberLocale?: string;
     }
   | {
       /** 调用长期 Source 的单个按需操作。 */

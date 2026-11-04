@@ -21,6 +21,8 @@ import type { Biff8Workbook } from './types';
 
 /** 汇总XLS/BIFF8 解析当前步骤需要共享的上下文。 */
 export type XlsCoreContext = {
+  /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+  numberLocale?: string;
   /** 在长任务检查点报告进度并响应取消信号。 */
   checkpoint(progress?: ParseProgress): Promise<void>;
   /** 处理完成后生成的输出结果。 */
@@ -168,7 +170,11 @@ export async function parseXlsCore(
         ),
       });
     }
-    const initialSheet = adaptBiff8Sheet(workbook, descriptor);
+    const initialSheet = adaptBiff8Sheet(
+      workbook,
+      descriptor,
+      context.numberLocale,
+    );
     const sheetIndex = sheetIndexById.get(descriptor.id);
     if (context.output && initialSheet && sheetIndex !== undefined) {
       initialSheets.set(initialSheet.id, initialSheet);
@@ -184,7 +190,7 @@ export async function parseXlsCore(
     });
   }
 
-  const target = adaptBiff8Workbook(workbook);
+  const target = adaptBiff8Workbook(workbook, context.numberLocale);
   const resources: PortableResource[] = [];
   await context.checkpoint({
     stage: 'resources',
