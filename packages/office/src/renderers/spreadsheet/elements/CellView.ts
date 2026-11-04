@@ -132,7 +132,13 @@ export function createCellView(context: OfficeElementContext) {
     const textWidth = Math.max(
       ...cell.value
         .split(/\r?\n/)
-        .map((line) => estimateSpreadsheetLineWidth(line, fontSize)),
+        .map((line) =>
+          estimateSpreadsheetLineWidth(
+            line,
+            fontSize,
+            cell.style?.fontFamily,
+          ),
+        ),
     );
     const availableWidth = Math.max(1, contentWidth - 4);
     if (textWidth <= availableWidth) return undefined;
@@ -176,6 +182,7 @@ export function createCellView(context: OfficeElementContext) {
           measuredValue,
           fontSize,
           availableWidth,
+          cell.style?.fontFamily,
         ) *
           fontSize *
           SPREADSHEET_CONTENT_LINE_HEIGHT <=

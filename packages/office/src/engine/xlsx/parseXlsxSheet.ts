@@ -36,6 +36,7 @@ import {
 } from './parseXlsxHyperlinks';
 import { parseMaterializedXlsxPane } from './parseXlsxPane';
 import { parseMaterializedXlsxTables } from './parseXlsxTables';
+import { computeXlsxAutoRowHeights } from './xlsxRowHeights';
 import type {
   XlsxCell,
   XlsxChart,
@@ -85,6 +86,8 @@ type SheetMetrics = {
   defaultColumnWidth: number;
   /** 工作表默认行高，单位为标准化渲染像素。 */
   defaultRowHeight: number;
+  /** Normal 字体的字号，单位为标准化渲染像素。 */
+  defaultFontSize: number;
   /** Normal 字体中数字 0 的最大像素宽度，用于还原 OOXML 字符列宽。 */
   maxDigitWidth: number;
 };
@@ -159,8 +162,11 @@ function readSheetMetrics(
   styleBook: StyleBook,
 ): SheetMetrics {
   const sheetFormat = childByLocalName(sheetNode, 'sheetFormatPr');
-  const maxDigitWidth = resolveXlsxMaxDigitWidth(styleBook.fonts[0]);
+  const normalFont =
+    styleBook.fonts[styleBook.normalFontId ?? 0] ?? styleBook.fonts[0];
+  const maxDigitWidth = resolveXlsxMaxDigitWidth(normalFont);
   const defaultColumnWidth = attr(sheetFormat, 'defaultColWidth');
+  const baseColWidth = Number(attr(sheetFormat, 'baseColWidth') ?? 8);
   return {
     defaultColumnWidth: defaultColumnWidth
       ? excelWidthToPx(
@@ -168,12 +174,20 @@ function readSheetMetrics(
           DEFAULT_COLUMN_WIDTH,
           maxDigitWidth,
         )
-      : DEFAULT_COLUMN_WIDTH,
+      : Math.max(
+          1,
+          Math.round(
+            (Number.isFinite(baseColWidth) ? baseColWidth : 8) *
+              maxDigitWidth +
+              5,
+          ),
+        ),
     defaultRowHeight: pointToPx(
       Number(
         attr(sheetFormat, 'defaultRowHeight') ?? DEFAULT_ROW_HEIGHT_POINTS,
       ),
     ),
+    defaultFontSize: normalFont?.fontSize ?? 11 * (96 / 72),
     maxDigitWidth,
   };
 }
@@ -907,6 +921,25 @@ export function parseMaterializedXlsxSheet(
         );
       }),
     };
+  });
+
+  // 没有显式 ht 的行按内容自动撑高；显式行高和隐藏行保持原样。
+  const autoRowHeights = computeXlsxAutoRowHeights({
+    cells: cells.values(),
+    columns,
+    merges,
+    defaultColumnWidth: metrics.defaultColumnWidth,
+    defaultRowHeight: metrics.defaultRowHeight,
+    defaultFontSize: metrics.defaultFontSize,
+    explicitRowIndexes: new Set([
+      ...rowHeights.keys(),
+      ...customRowHeights,
+    ]),
+    hiddenRowIndexes: hiddenRows,
+  });
+  autoRowHeights.forEach((height, rowIndex) => {
+    const row = rows[rowIndex - 1];
+    if (row && !row.customHeight && !row.hidden) row.height = height;
   });
 
   const drawingImages = readSheetImages(
