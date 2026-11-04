@@ -21,6 +21,7 @@ import {
   createSpreadsheetExternalHyperlink,
   internalHyperlink,
 } from '../xlsx/parseXlsxHyperlinks';
+import { resolveXlsxMaxDigitWidth } from '../xlsx/xlsxCellFormatting';
 import { BIFF8_RECORD } from './biff8/constants';
 import { decodeBiff8Formula } from './biff8/formulas';
 import { parseBiff8Charts } from './chart/parseCharts';
@@ -94,28 +95,23 @@ function pointsToPixels(value: number) {
 
 /** 估算 Normal 样式字体的最大数字宽度，BIFF 列宽与绘图锚点都依赖该值。 */
 function resolveMaxDigitWidth(font: Biff8Font | undefined) {
-  if (!font) return 7;
-  const family = font.name.trim().toLowerCase();
-  const ratio = /arial narrow/.test(family)
-    ? 0.45
-    : /(arial|helvetica|liberation sans)/.test(family)
-    ? 0.56
-    : /(courier|consolas|monaco|monospace)/.test(family)
-    ? 0.6
-    : 0.5;
-  const fontSizePixels = pointsToPixels(font.heightTwips / 20);
-  return Math.max(1, Math.floor(fontSizePixels * ratio));
+  if (!font) return 7.4;
+  return resolveXlsxMaxDigitWidth({
+    fontFamily: font.name,
+    fontSize: pointsToPixels(font.heightTwips / 20),
+  });
 }
 
 /** 按 BIFF 规范将字符列宽换算成像素，最大数字宽度来自工作簿 Normal 字体。 */
 function columnWidthToPixels(width: number, maxDigitWidth: number) {
   if (!Number.isFinite(width) || width <= 0) return DEFAULT_COLUMN_PIXELS;
-  return Math.max(
-    1,
-    Math.floor(
-      ((width * 256 + Math.floor(128 / maxDigitWidth)) / 256) * maxDigitWidth,
-    ),
-  );
+  return Math.max(1, Math.round(width * Math.max(1, maxDigitWidth)));
+}
+
+/** BIFF 默认列宽与 baseColWidth 一样额外包含 Excel 的 5px 内边距。 */
+function defaultColumnWidthToPixels(width: number, maxDigitWidth: number) {
+  if (!Number.isFinite(width) || width <= 0) return DEFAULT_COLUMN_PIXELS;
+  return Math.max(1, Math.round(width * Math.max(1, maxDigitWidth) + 5));
 }
 
 /** Excel 系统颜色索引到 CSS 颜色值的映射。 */
@@ -410,7 +406,14 @@ function adaptWorksheet(
   numberLocale?: string,
 ): SpreadsheetSheet {
   const { maxRow, maxColumn } = computeUsedRange(sheet);
-  const maxDigitWidth = resolveMaxDigitWidth(workbook.globals.fonts[0]);
+  const normalFontIndex = workbook.globals.cellFormats[0]?.fontIndex ?? 0;
+  const maxDigitWidth = resolveMaxDigitWidth(
+    workbook.globals.fonts[normalFontIndex],
+  );
+  const defaultColumnWidthPx = defaultColumnWidthToPixels(
+    sheet.defaultColumnWidth,
+    maxDigitWidth,
+  );
   const sourceCells = new Map(
     sheet.cells.map((cell) => [`${cell.row}:${cell.column}`, cell]),
   );
@@ -425,10 +428,9 @@ function adaptWorksheet(
       return {
         index: column + 1,
         label: columnLabel(column + 1),
-        width: columnWidthToPixels(
-          info?.widthCharacters ?? sheet.defaultColumnWidth,
-          maxDigitWidth,
-        ),
+        width: info
+          ? columnWidthToPixels(info.widthCharacters, maxDigitWidth)
+          : defaultColumnWidthPx,
         hidden: info?.hidden,
       };
     },
@@ -485,10 +487,7 @@ function adaptWorksheet(
     name: sheet.descriptor.name,
     path: `/Workbook/${sheet.descriptor.name}`,
     kind: 'worksheet',
-    defaultColumnWidth: columnWidthToPixels(
-      sheet.defaultColumnWidth,
-      maxDigitWidth,
-    ),
+    defaultColumnWidth: defaultColumnWidthPx,
     defaultRowHeight: sheet.defaultRowHeightTwips
       ? twipsToPixels(sheet.defaultRowHeightTwips)
       : DEFAULT_ROW_PIXELS,
@@ -557,10 +556,13 @@ export function adaptBiff8WorksheetSparse(
   numberLocale?: string,
 ) {
   const { maxRow, maxColumn } = computeUsedRange(sheet);
-  const maxDigitWidth = resolveMaxDigitWidth(workbook.globals.fonts[0]);
+  const normalFontIndex = workbook.globals.cellFormats[0]?.fontIndex ?? 0;
+  const maxDigitWidth = resolveMaxDigitWidth(
+    workbook.globals.fonts[normalFontIndex],
+  );
   const rowCount = maxRow + 1;
   const columnCount = maxColumn + 1;
-  const defaultColumnWidth = columnWidthToPixels(
+  const defaultColumnWidth = defaultColumnWidthToPixels(
     sheet.defaultColumnWidth,
     maxDigitWidth,
   );

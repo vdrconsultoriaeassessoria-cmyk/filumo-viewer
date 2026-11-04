@@ -49,6 +49,8 @@ export type StyleBook = {
   numberFormats: Record<number, string>;
   /** 条件格式 dxfId 引用的差异样式。 */
   differentialStyles: XlsxCellStyle[];
+  /** `cellStyleXfs` 中 Normal 样式引用的字体索引。 */
+  normalFontId?: number;
 };
 
 /** 完成解析且从 1 开始计数的单元格坐标。 */
@@ -465,6 +467,15 @@ export function parseStyles(xml: string, theme: OfficeTheme): StyleBook {
       numberFormats[id] = formatCode;
     }
   });
+  const normalFontId = Number(
+    attr(
+      childrenByLocalName(
+        childByLocalName(styleSheet, 'cellStyleXfs'),
+        'xf',
+      )[0],
+      'fontId',
+    ) ?? 0,
+  );
 
   const cellXfs = childByLocalName(styleSheet, 'cellXfs');
   const styles = childrenByLocalName(cellXfs, 'xf').map(
@@ -544,6 +555,7 @@ export function parseStyles(xml: string, theme: OfficeTheme): StyleBook {
     styles,
     numberFormats,
     differentialStyles,
+    normalFontId,
   };
 }
 
@@ -639,16 +651,12 @@ export function formatNumericCellValue(
 export function excelWidthToPx(
   width?: number,
   fallback = DEFAULT_COLUMN_WIDTH,
-  maxDigitWidth = 7,
+  maxDigitWidth = 7.4,
 ) {
   if (!width || !Number.isFinite(width)) return fallback;
-  const safeDigitWidth = Math.max(1, Math.floor(maxDigitWidth));
-  return Math.max(
-    1,
-    Math.floor(
-      ((width * 256 + Math.floor(128 / safeDigitWidth)) / 256) * safeDigitWidth,
-    ),
-  );
+  // LibreOffice 按 Normal 字体数字宽度直接换算字符列宽，不再套用 Excel
+  // 旧版“整数数字宽 + 固定 5px 内边距”的公式；这样显式宽度与 fods 导出一致。
+  return Math.max(1, Math.round(width * Math.max(1, maxDigitWidth)));
 }
 
 // Excel 使用 Normal 字体的最大数字宽度换算字符列宽。
@@ -659,24 +667,35 @@ const COMPACT_CJK_DIGIT_FONT_FAMILY_PATTERN =
 const CJK_FONT_FAMILY_PATTERN =
   /黑体|微软雅黑|simhei|microsoft yahei|meiryo|malgun gothic/i;
 
+/** 常见西文字体数字 0 的前进宽度占字号的比例。 */
+const DIGIT_WIDTH_RATIOS: ReadonlyArray<[RegExp, number]> = [
+  [/aptos narrow|aptosnarrow/, 0.5068],
+  [/aptos/, 0.5342],
+  [/calibri/, 0.5047],
+  [/arial narrow/, 0.45],
+  [/arial|helvetica|liberation sans|nimbus sans|free sans/, 0.5545],
+  [/segoe ui/, 0.5698],
+  [/verdana/, 0.6362],
+  [/tahoma/, 0.5464],
+  [/georgia/, 0.636],
+  [/cambria/, 0.5545],
+  [/consolas/, 0.55],
+  [/courier|monaco|monospace/, 0.6],
+  [/times|liberation serif|nimbus roman/, 0.5],
+];
+
 /** 按 Normal 字体估算 Excel 列宽算法使用的最大数字宽度。 */
 export function resolveXlsxMaxDigitWidth(font: XlsxCellStyle | undefined) {
   const fontSize = font?.fontSize ?? 11 * (96 / 72);
   const family = font?.fontFamily?.toLowerCase() ?? '';
-  const ratio = COMPACT_CJK_DIGIT_FONT_FAMILY_PATTERN.test(family)
+  const ratio = !family
+    ? 0.5047
+    : COMPACT_CJK_DIGIT_FONT_FAMILY_PATTERN.test(family)
     ? 0.5
     : CJK_FONT_FAMILY_PATTERN.test(family)
     ? 0.55
-    : /arial narrow/.test(family)
-    ? 0.45
-    : /calibri/.test(family)
-    ? 0.48
-    : /arial|helvetica|liberation sans/.test(family)
-    ? 0.525
-    : /courier|consolas|monaco|monospace/.test(family)
-    ? 0.6
-    : 0.5;
-  return Math.max(1, Math.floor(fontSize * ratio));
+    : DIGIT_WIDTH_RATIOS.find(([pattern]) => pattern.test(family))?.[1] ?? 0.55;
+  return Math.max(1, fontSize * ratio);
 }
 
 /** 将磅值换算为标准化渲染像素。 */

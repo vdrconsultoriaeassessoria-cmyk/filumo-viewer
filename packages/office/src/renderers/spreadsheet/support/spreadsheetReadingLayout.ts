@@ -1,4 +1,5 @@
 import type { SpreadsheetAxisIndex } from '../../../engine/spreadsheet/SpreadsheetAxisIndex';
+import { estimateSpreadsheetWrappedLineCount } from '../../../engine/spreadsheet/textMetrics';
 import type {
   SpreadsheetCell,
   SpreadsheetRangeData,
@@ -27,73 +28,10 @@ export function isSpreadsheetShrinkToFitCell(cell: SpreadsheetCell) {
   return Boolean(cell.style?.shrinkToFit && !cell.style.wrapText);
 }
 
-/** 粗略估算单个字符宽度，避免为大量单元格创建 DOM 测量节点。 */
-function estimateSpreadsheetCharacterWidth(
-  character: string,
-  fontSize: number,
-) {
-  if (/\s/.test(character)) return fontSize * 0.25;
-  if (
-    /[\u2e80-\u9fff\uf900-\ufaff\uff01-\uff60\uffe0-\uffe6]/.test(character)
-  ) {
-    return fontSize;
-  }
-  if (/[MW]/.test(character)) return fontSize * 0.9;
-  if (/[CDGOQ]/.test(character)) return fontSize * 0.75;
-  if (/[PFLT]/.test(character)) return fontSize * 0.57;
-  if (/[IJ]/.test(character)) return fontSize * 0.36;
-  if (/[A-Z]/.test(character)) return fontSize * 0.66;
-  return fontSize * 0.5;
-}
-
-/** 粗略估算单行文本宽度。 */
-export function estimateSpreadsheetLineWidth(value: string, fontSize: number) {
-  return [...value].reduce(
-    (width, character) =>
-      width + estimateSpreadsheetCharacterWidth(character, fontSize),
-    0,
-  );
-}
-
-/** 按空白优先、超长单词按字符拆分的规则估算换行数量。 */
-export function estimateSpreadsheetWrappedLineCount(
-  value: string,
-  fontSize: number,
-  availableWidth: number,
-) {
-  let lineCount = 0;
-  value.split(/\r?\n/).forEach((sourceLine) => {
-    const tokens = sourceLine.match(/\s+|\S+/g) ?? [''];
-    let currentWidth = 0;
-    lineCount += 1;
-    tokens.forEach((token) => {
-      const tokenWidth = estimateSpreadsheetLineWidth(token, fontSize);
-      if (currentWidth > 0 && currentWidth + tokenWidth > availableWidth) {
-        lineCount += 1;
-        currentWidth = 0;
-      }
-      if (tokenWidth <= availableWidth) {
-        currentWidth += tokenWidth;
-        return;
-      }
-      [...token].forEach((character) => {
-        const characterWidth = estimateSpreadsheetCharacterWidth(
-          character,
-          fontSize,
-        );
-        if (
-          currentWidth > 0 &&
-          currentWidth + characterWidth > availableWidth
-        ) {
-          lineCount += 1;
-          currentWidth = 0;
-        }
-        currentWidth += characterWidth;
-      });
-    });
-  });
-  return Math.max(1, lineCount);
-}
+export {
+  estimateSpreadsheetLineWidth,
+  estimateSpreadsheetWrappedLineCount,
+} from '../../../engine/spreadsheet/textMetrics';
 
 /** 估算阅读模式完整显示文本所需的单元格边框盒高度。 */
 export function calculateSpreadsheetReadingTextHeight(
@@ -112,6 +50,7 @@ export function calculateSpreadsheetReadingTextHeight(
     measuredValue,
     fontSize,
     availableWidth,
+    cell.style?.fontFamily,
   );
   return Math.ceil(
     lineCount * fontSize * SPREADSHEET_CONTENT_LINE_HEIGHT +

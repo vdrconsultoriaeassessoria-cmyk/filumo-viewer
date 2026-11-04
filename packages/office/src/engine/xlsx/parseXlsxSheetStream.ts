@@ -54,6 +54,7 @@ import {
   resolveStyle,
   resolveXlsxMaxDigitWidth,
 } from './xlsxCellFormatting';
+import { computeXlsxAutoRowHeights } from './xlsxRowHeights';
 
 /** 单个 Sheet 流式解析后的稀疏结构。 */
 export type ParsedXlsxSheetStream = {
@@ -174,8 +175,14 @@ export async function parseXlsxSheetStream(
   let declaredRowCount = Math.max(1, descriptor.rowCount);
   let declaredColumnCount = Math.max(1, descriptor.columnCount);
   let defaultRowHeight = 20;
-  let defaultColumnWidth = 64;
-  const maxDigitWidth = resolveXlsxMaxDigitWidth(context.styles.fonts[0]);
+  const normalFont =
+    context.styles.fonts[context.styles.normalFontId ?? 0] ??
+    context.styles.fonts[0];
+  const maxDigitWidth = resolveXlsxMaxDigitWidth(normalFont);
+  const defaultFontSize = normalFont?.fontSize ?? 11 * (96 / 72);
+  let defaultColumnWidth = Math.max(1, Math.round(8 * maxDigitWidth + 5));
+  // 只为可能撑高行高的单元格保留副本，避免 collectCells=false 时复制整张表。
+  const heightCells: SpreadsheetCell[] = [];
   let pendingCell: PendingCell | undefined;
   let capture: 'value' | 'formula' | 'inline' | undefined;
   let drawingRelationshipId: string | undefined;
@@ -264,13 +271,23 @@ export async function parseXlsxSheetStream(
       } else if (event.localName === 'sheetFormatPr') {
         const sourceDefaultColumnWidth =
           event.attributes.get('defaultColWidth');
+        const baseColWidth = Number(
+          event.attributes.get('baseColWidth') ?? 8,
+        );
         defaultColumnWidth = sourceDefaultColumnWidth
           ? excelWidthToPx(
               Number(sourceDefaultColumnWidth),
               defaultColumnWidth,
               maxDigitWidth,
             )
-          : defaultColumnWidth;
+          : Math.max(
+              1,
+              Math.round(
+                (Number.isFinite(baseColWidth) ? baseColWidth : 8) *
+                  maxDigitWidth +
+                  5,
+              ),
+            );
         defaultRowHeight = pointToPx(
           Number(event.attributes.get('defaultRowHeight') ?? 15),
         );
@@ -442,6 +459,16 @@ export async function parseXlsxSheetStream(
         column: pendingCell.columnIndex,
       });
     }
+    // 只保留可能改变自动行高的单元格；默认字号且不换行的单元格不会撑高。
+    if (
+      cell.style?.wrapText ||
+      ((cell.style?.fontSize ?? 0) > defaultFontSize &&
+        !cell.style?.shrinkToFit) ||
+      cell.value.includes('\n') ||
+      (defaultRowHeight < defaultFontSize * 1.21 && Boolean(cell.value))
+    ) {
+      heightCells.push(cell);
+    }
     const { rowTile, columnTile } = tileCoordinates(cell);
     if (pendingTiles.size && rowTile !== activeRowTile) {
       await flushTiles();
@@ -512,6 +539,51 @@ export async function parseXlsxSheetStream(
       root.colSpan = merge.endColumn - merge.startColumn + 1;
     });
   }
+
+  // 流式路径在 collectCells=false 时也需要共享字符串文本来估算换行行高。
+  let resolvedHeightCells = heightCells;
+  const sharedHeightCells = heightCells.filter(
+    (cell) => cell.type === 's' && Number.isInteger(Number(cell.value)),
+  );
+  if (sharedHeightCells.length) {
+    const shared = await context.sharedStrings.resolveMany(
+      sharedHeightCells.map((cell) => Number(cell.value)),
+      signal,
+    );
+    resolvedHeightCells = heightCells.map((cell) => {
+      if (cell.type !== 's' || !Number.isInteger(Number(cell.value))) {
+        return cell;
+      }
+      return {
+        ...cell,
+        value: shared.get(Number(cell.value)) ?? cell.value,
+      };
+    });
+  }
+  const explicitRows = new Set(rows.keys());
+  const hiddenRows = new Set(
+    [...rows].filter(([, row]) => row.hidden).map(([index]) => index),
+  );
+  const autoRowHeights = computeXlsxAutoRowHeights({
+    cells: resolvedHeightCells,
+    columns: [...columns.values()],
+    merges,
+    defaultColumnWidth,
+    defaultRowHeight,
+    defaultFontSize,
+    explicitRowIndexes: explicitRows,
+    hiddenRowIndexes: hiddenRows,
+  });
+  autoRowHeights.forEach((height, index) => {
+    if (!rows.has(index)) {
+      rows.set(index, {
+        index,
+        height,
+        customHeight: false,
+        hidden: false,
+      });
+    }
+  });
 
   const collectedTiles = new Map<string, SpreadsheetCell[]>();
   if (!options.onTile) {
