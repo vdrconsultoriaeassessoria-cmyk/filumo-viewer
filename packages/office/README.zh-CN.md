@@ -76,9 +76,12 @@ window.addEventListener(
 | `media`               | 未显式禁用，外部媒体默认关闭 | false 可禁用；允许配置 allowExternal 和 download。             |
 | `onWarning`           | 未设置                       | 接收字体、格式或解析告警，不代表接入测试已通过。               |
 | `onHyperlinkActivate` | 默认链接处理                 | 接收链接事务；可调用事件 preventDefault 后由宿主处理。         |
+| `numberLocale`        | en-US                        | 电子表格数字格式的 BCP 47 语言；pt-BR 显示 R$ 1.234.567,89。   |
 | `resourcePolicy`      | 通用及格式策略               | 除文件字节和超时，还可限制归档条目、解压字节及压缩比。         |
 
 完整类型以公开声明与源码为准；没有列出的功能不能通过猜测选项名开启。
+
+电子表格数字格式用 `numberLocale` 决定小数/千位分隔符和本地货币符号。默认 `en-US` 保持没有数字格式的单元格原样；传入 `numberLocale: 'pt-BR'` 可显示 `R$ 1.234.567,89`、`12,34%` 和 `04/11/2026`。未传入时，格式代码里的 `[$SYM-LCID]` 会提供自己的语言；显式 `numberLocale` 优先。文本、布尔和错误单元格保持原显示，`rawValue` 保留源数值文本。
 
 ## 格式、字体和资源边界
 

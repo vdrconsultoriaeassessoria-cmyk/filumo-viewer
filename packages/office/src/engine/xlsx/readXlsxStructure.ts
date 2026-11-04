@@ -121,6 +121,7 @@ export async function readXlsxStructure(
   archive: ProfiledXlsxArchive,
   sessionId: string,
   signal?: AbortSignal,
+  numberLocale?: string,
 ): Promise<{ context: XlsxPackageContext; profile: XlsxArchiveProfile }> {
   const { reader, entries } = archive;
   const relationshipPaths = entries
@@ -150,6 +151,10 @@ export async function readXlsxStructure(
         Boolean(entry[0] && entry[1]),
       ),
   );
+  const workbookPr = childByLocalName(workbook.documentElement, 'workbookPr');
+  const date1904 =
+    attr(workbookPr, 'date1904') === '1' ||
+    attr(workbookPr, 'date1904') === 'true';
   const workbookRels = relationships['xl/_rels/workbook.xml.rels'] ?? {};
   const sheetEntries = childrenByLocalName(
     childByLocalName(workbook.documentElement, 'sheets'),
@@ -211,6 +216,8 @@ export async function readXlsxStructure(
     relationships,
     styles: parseStyles(values.get('xl/styles.xml') ?? '', theme),
     theme,
+    date1904,
+    numberLocale,
     sharedStrings: createXlsxSharedStringSource(reader),
     descriptors,
     definedNames,

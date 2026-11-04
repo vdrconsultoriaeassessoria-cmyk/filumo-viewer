@@ -31,6 +31,7 @@ export async function openOffice(
     {
       worker: options.worker ?? 'auto',
       workerFactory: options.workerFactory,
+      numberLocale: options.numberLocale,
       resourcePolicy: { ...context.resourcePolicy, ...options.resourcePolicy },
     },
     legacySession,

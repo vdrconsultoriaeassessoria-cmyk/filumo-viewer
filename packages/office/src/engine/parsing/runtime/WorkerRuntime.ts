@@ -63,7 +63,7 @@ export class WorkerRuntime {
     context: RuntimeContext,
     sink: RuntimeSink,
   ): Promise<void> {
-    const { documentSessionId, signal } = context;
+    const { documentSessionId, signal, numberLocale } = context;
     if (this.worker) {
       return Promise.reject(
         createRuntimeError(
@@ -176,6 +176,7 @@ export class WorkerRuntime {
             fileName: file.name,
             sequence: 0,
             file,
+            numberLocale,
           };
           parseStarted = true;
           worker.postMessage(startMessage);

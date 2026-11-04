@@ -46,6 +46,7 @@ import {
 import {
   columnIndexToLabel,
   excelWidthToPx,
+  formatNumericCellValue,
   parseCellRef,
   parseRange,
   parseXlsxColorAttributes,
@@ -403,20 +404,28 @@ export async function parseXlsxSheetStream(
 
     const rawValue = pendingCell.value;
     const cellImageId = readWpsCellImageId(pendingCell.formula, rawValue);
+    const isNumericCell =
+      pendingCell.type === undefined || pendingCell.type === 'n';
+    const displayValue = cellImageId
+      ? ''
+      : pendingCell.type === 'inlineStr'
+      ? pendingCell.inlineText
+      : pendingCell.type === 'b'
+      ? rawValue === '1'
+        ? 'TRUE'
+        : 'FALSE'
+      : isNumericCell
+      ? formatNumericCellValue(rawValue, pendingCell.styleId, context.styles, {
+          date1904: context.date1904,
+          numberLocale: context.numberLocale,
+        })
+      : rawValue;
     const cell: SpreadsheetCell = applyStaticXlsxFormulaHyperlink({
       ref: pendingCell.ref,
       rowIndex: pendingCell.rowIndex,
       columnIndex: pendingCell.columnIndex,
       rawValue,
-      value: cellImageId
-        ? ''
-        : pendingCell.type === 'inlineStr'
-        ? pendingCell.inlineText
-        : pendingCell.type === 'b'
-        ? rawValue === '1'
-          ? 'TRUE'
-          : 'FALSE'
-        : rawValue,
+      value: displayValue,
       type: pendingCell.type,
       styleId: pendingCell.styleId,
       style: resolveStyle(pendingCell.styleId, context.styles),

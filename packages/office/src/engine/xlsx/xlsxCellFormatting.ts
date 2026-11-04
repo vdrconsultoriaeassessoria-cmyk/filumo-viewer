@@ -1,3 +1,4 @@
+import { formatNumberValue } from '../numberFormat';
 import { resolveOfficeThemeColor, type OfficeTheme } from '../ooxml/theme';
 import {
   attr,
@@ -8,7 +9,7 @@ import {
 import type { SpreadsheetDiagonalBorder } from '../spreadsheet/types';
 import type { XlsxCellStyle } from './types';
 
-/** XLSX 单元格格式引用的字体、填充、边框和对齐。 */
+/** XLSX 单元格格式引用的字体、填充、边框、数字格式和对齐。 */
 export type ParsedStyle = {
   /** 当前单元格格式引用的字体索引。 */
   fontId?: number;
@@ -16,6 +17,8 @@ export type ParsedStyle = {
   fillId?: number;
   /** 当前单元格格式引用的边框索引。 */
   borderId?: number;
+  /** 当前单元格格式引用的数字格式编号。 */
+  numFmtId?: number;
   /** 解析出的单元格水平、垂直对齐与换行配置。 */
   alignment?: XlsxCellStyle;
 };
@@ -42,6 +45,8 @@ export type StyleBook = {
   >;
   /** 按样式索引排列的单元格格式引用。 */
   styles: ParsedStyle[];
+  /** 样式表声明的自定义数字格式代码，键为 numFmtId。 */
+  numberFormats: Record<number, string>;
   /** 条件格式 dxfId 引用的差异样式。 */
   differentialStyles: XlsxCellStyle[];
 };
@@ -362,6 +367,7 @@ export function parseStyles(xml: string, theme: OfficeTheme): StyleBook {
       fills: [],
       borders: [],
       styles: [],
+      numberFormats: {},
       differentialStyles: [],
     };
   }
@@ -448,6 +454,18 @@ export function parseStyles(xml: string, theme: OfficeTheme): StyleBook {
     },
   );
 
+  const numberFormats: Record<number, string> = {};
+  childrenByLocalName(
+    childByLocalName(styleSheet, 'numFmts'),
+    'numFmt',
+  ).forEach((node) => {
+    const id = Number(attr(node, 'numFmtId'));
+    const formatCode = attr(node, 'formatCode');
+    if (Number.isFinite(id) && formatCode !== undefined) {
+      numberFormats[id] = formatCode;
+    }
+  });
+
   const cellXfs = childByLocalName(styleSheet, 'cellXfs');
   const styles = childrenByLocalName(cellXfs, 'xf').map(
     (xfNode): ParsedStyle => {
@@ -458,6 +476,7 @@ export function parseStyles(xml: string, theme: OfficeTheme): StyleBook {
         fontId: Number(attr(xfNode, 'fontId') ?? 0),
         fillId: Number(attr(xfNode, 'fillId') ?? 0),
         borderId: Number(attr(xfNode, 'borderId') ?? 0),
+        numFmtId: Number(attr(xfNode, 'numFmtId') ?? 0),
         alignment: {
           horizontalAlign:
             horizontal === 'center' ||
@@ -518,7 +537,14 @@ export function parseStyles(xml: string, theme: OfficeTheme): StyleBook {
     ) as XlsxCellStyle;
   });
 
-  return { fonts, fills, borders, styles, differentialStyles };
+  return {
+    fonts,
+    fills,
+    borders,
+    styles,
+    numberFormats,
+    differentialStyles,
+  };
 }
 
 /** 为条件格式解析器开放与普通样式一致的颜色解析。 */
@@ -545,6 +571,68 @@ export function resolveStyle(
       ([, value]) => value !== undefined && value !== false,
     ),
   ) as XlsxCellStyle;
+}
+
+/** 样式引用的数字格式：自定义代码或内置格式编号。 */
+export type CellNumberFormat = {
+  /** 自定义格式代码；存在时优先于内置编号。 */
+  code?: string;
+  /** 内置格式编号，用于按宿主语言本地化货币和短日期。 */
+  builtinId?: number;
+};
+
+const numberFormatCache = new WeakMap<
+  StyleBook,
+  Map<number, CellNumberFormat | undefined>
+>();
+
+/** 取得单元格样式引用的数字格式，未设置或为 General 时返回 undefined。 */
+export function resolveNumberFormat(
+  styleBook: StyleBook,
+  styleId?: number,
+): CellNumberFormat | undefined {
+  if (styleId === undefined) return undefined;
+  let cachedByStyle = numberFormatCache.get(styleBook);
+  if (!cachedByStyle) {
+    cachedByStyle = new Map();
+    numberFormatCache.set(styleBook, cachedByStyle);
+  }
+  if (cachedByStyle.has(styleId)) return cachedByStyle.get(styleId);
+  const style = styleBook.styles[styleId];
+  let format: CellNumberFormat | undefined;
+  if (style) {
+    const numFmtId = style.numFmtId ?? 0;
+    if (numFmtId) {
+      const code = styleBook.numberFormats[numFmtId];
+      format =
+        code !== undefined
+          ? { code }
+          : numFmtId >= 0 && numFmtId <= 49
+          ? { builtinId: numFmtId }
+          : undefined;
+    }
+  }
+  cachedByStyle.set(styleId, format);
+  return format;
+}
+
+/** 按单元格样式把 XLSX 数值文本转换成显示文本，rawValue 仍由调用方保留。 */
+export function formatNumericCellValue(
+  rawValue: string,
+  styleId: number | undefined,
+  styleBook: StyleBook,
+  options: { date1904?: boolean; numberLocale?: string },
+) {
+  if (rawValue === '') return '';
+  const numeric = Number(rawValue);
+  if (!Number.isFinite(numeric)) return rawValue;
+  const format = resolveNumberFormat(styleBook, styleId);
+  if (!format) return rawValue;
+  return formatNumberValue(numeric, format.code, {
+    locale: options.numberLocale,
+    date1904: options.date1904,
+    builtinId: format.builtinId,
+  });
 }
 
 /** 将 Excel 字符列宽换算为标准化渲染像素。 */

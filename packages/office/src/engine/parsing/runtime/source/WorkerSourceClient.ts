@@ -58,6 +58,8 @@ export type WorkerSourceRequestOptions = {
   onProgress?(progress: ParseProgress): void;
   /** 接收 Worker 搜索分批返回的结果。 */
   onSearchProgress?(progress: OfficeSearchProgress): void;
+  /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+  numberLocale?: string;
 };
 
 /** 创建带稳定错误码的长期 Worker Source 错误。 */
@@ -136,6 +138,7 @@ export class WorkerSourceClient {
         fileName: file.name,
         file,
         resourcePolicy,
+        numberLocale: options.numberLocale,
       },
       options,
     );

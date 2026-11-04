@@ -16,6 +16,11 @@ export interface OfficeOptions {
   onHyperlinkActivate?(event: OfficeHyperlinkActivateEvent): void;
   worker?: 'auto' | 'always' | 'never';
   workerFactory?: () => Worker;
+  /**
+   * 电子表格数字格式使用的 BCP 47 语言，默认 en-US。
+   * 格式代码里的 `[$SYM-LCID]` 在未显式传入时优先决定分隔符。
+   */
+  numberLocale?: string;
   resourcePolicy?: {
     maxFileBytes?: number;
     timeoutMs?: number;

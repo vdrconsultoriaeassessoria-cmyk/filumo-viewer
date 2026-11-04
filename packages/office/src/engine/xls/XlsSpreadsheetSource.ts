@@ -481,7 +481,11 @@ export class XlsSpreadsheetSource implements SpreadsheetSource {
           chartSheets: [],
           warnings: [...worksheet.warnings],
         };
-        const sparse = adaptBiff8WorksheetSparse(workbook, worksheet);
+        const sparse = adaptBiff8WorksheetSparse(
+          workbook,
+          worksheet,
+          this.structure.numberLocale,
+        );
         const cellImagePlacements = sparse.cells.flatMap((cell) => {
           const placement = readWpsCellImagePlacement(cell);
           if (!placement) return [];
@@ -725,8 +729,14 @@ export async function createXlsSpreadsheetSourceFromArchive(
   archive: ProfiledXlsArchive,
   sessionId: string,
   signal?: AbortSignal,
+  numberLocale?: string,
 ) {
-  const result = await readXlsStructure(archive, sessionId, signal);
+  const result = await readXlsStructure(
+    archive,
+    sessionId,
+    signal,
+    numberLocale,
+  );
   return {
     source: new XlsSpreadsheetSource(result.structure),
     requiresSource: result.requiresSource,
@@ -736,7 +746,7 @@ export async function createXlsSpreadsheetSourceFromArchive(
 /** 仅在 XLS 结构画像命中大文件阈值时创建按 Sheet 预览源。 */
 export const tryCreateXlsSourcePreview: OfficeSourcePreviewFactory = async (
   file,
-  { documentSession, emitProgress, emitPartial },
+  { documentSession, emitProgress, emitPartial, numberLocale },
 ) => {
   emitProgress({
     stage: 'container',
@@ -750,6 +760,7 @@ export const tryCreateXlsSourcePreview: OfficeSourcePreviewFactory = async (
       archive,
       documentSession.id,
       documentSession.signal,
+      numberLocale,
     );
     source = created.source;
     if (!created.requiresSource) {
@@ -782,6 +793,7 @@ export async function createXlsSpreadsheetSource(
   file: File,
   sessionId: string,
   signal?: AbortSignal,
+  numberLocale?: string,
 ) {
   const archive = await profileXlsArchive(file, signal);
   try {
@@ -789,6 +801,7 @@ export async function createXlsSpreadsheetSource(
       archive,
       sessionId,
       signal,
+      numberLocale,
     );
   } catch (error) {
     await archive.reader.close();

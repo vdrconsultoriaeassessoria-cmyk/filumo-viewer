@@ -146,6 +146,7 @@ export function runOfficeParserWorker(scope: ParserWorkerScope) {
       const input = await message.file.arrayBuffer();
       if (cancelled) throw createParseAbortError();
       const result = await parseXlsCore(input, {
+        numberLocale: message.numberLocale,
         checkpoint: async (progress) => {
           if (cancelled) throw createParseAbortError();
           if (progress) {
@@ -521,6 +522,7 @@ export function runOfficeParserWorker(scope: ParserWorkerScope) {
               slide,
             }),
         },
+        message.numberLocale,
       );
       post({
         type: 'parse-complete',

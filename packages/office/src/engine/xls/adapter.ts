@@ -1,3 +1,5 @@
+import { formatGeneralNumber, formatNumberValue } from '../numberFormat';
+import { BUILTIN_NUMBER_FORMATS } from '../numberFormat/builtin';
 import type { OfficeArtHyperlinkTarget } from '../officeart';
 import type { PortableResource } from '../parsing/protocol/messages';
 import {
@@ -21,7 +23,6 @@ import {
 } from '../xlsx/parseXlsxHyperlinks';
 import { BIFF8_RECORD } from './biff8/constants';
 import { decodeBiff8Formula } from './biff8/formulas';
-import { formatBiff8Value } from './biff8/numberFormats';
 import { parseBiff8Charts } from './chart/parseCharts';
 import { createPortableImageResource } from './drawing/createPortableImageResource';
 import {
@@ -302,6 +303,33 @@ function findColumnInfo(sheet: Biff8Worksheet, column: number) {
   );
 }
 
+/** 按 BIFF8 数字格式生成显示文本，rawValue 由调用方原样保留。 */
+function formatBiff8CellValue(
+  value: string | number | boolean | null,
+  format: string | undefined,
+  formatIndex: number | undefined,
+  date1904: boolean,
+  numberLocale?: string,
+) {
+  if (value === null) return '';
+  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  if (typeof value === 'string') return value;
+  if (!format || /^general$/i.test(format.trim())) {
+    return formatGeneralNumber(value);
+  }
+  const builtinId =
+    formatIndex !== undefined &&
+    formatIndex < 164 &&
+    format === BUILTIN_NUMBER_FORMATS[formatIndex]
+      ? formatIndex
+      : undefined;
+  return formatNumberValue(value, format, {
+    locale: numberLocale,
+    date1904,
+    builtinId,
+  });
+}
+
 /** 把源数据适配为 `adaptCell` 返回的标准模型。 */
 export function adaptBiff8Cell(
   source: Biff8Cell | undefined,
@@ -309,18 +337,29 @@ export function adaptBiff8Cell(
   column: number,
   fallbackXfIndex: number | undefined,
   workbook: Biff8Workbook,
+  numberLocale?: string,
 ): SpreadsheetCell {
   const xfIndex = source?.xfIndex ?? fallbackXfIndex;
   const xf =
     xfIndex === undefined ? undefined : workbook.globals.cellFormats[xfIndex];
   const rawValue = source?.value;
-  const format = xf ? workbook.globals.formats.get(xf.formatIndex) : undefined;
+  const formatIndex = xf?.formatIndex;
+  const format =
+    formatIndex === undefined
+      ? undefined
+      : workbook.globals.formats.get(formatIndex);
   return applyStaticXlsxFormulaHyperlink({
     ref: cellRef(row, column),
     rowIndex: row + 1,
     columnIndex: column + 1,
     value: source
-      ? formatBiff8Value(rawValue ?? null, format, workbook.globals.date1904)
+      ? formatBiff8CellValue(
+          rawValue ?? null,
+          format,
+          formatIndex,
+          workbook.globals.date1904,
+          numberLocale,
+        )
       : '',
     rawValue: source && rawValue !== null ? String(rawValue) : undefined,
     type: source?.cachedType,
@@ -368,6 +407,7 @@ function adaptMerges(
 function adaptWorksheet(
   sheet: Biff8Worksheet,
   workbook: Biff8Workbook,
+  numberLocale?: string,
 ): SpreadsheetSheet {
   const { maxRow, maxColumn } = computeUsedRange(sheet);
   const maxDigitWidth = resolveMaxDigitWidth(workbook.globals.fonts[0]);
@@ -407,6 +447,7 @@ function adaptWorksheet(
         column,
         columnInfo?.xfIndex,
         workbook,
+        numberLocale,
       );
       cell.annotation = annotationByRef.get(cell.ref);
       cells.set(cell.ref, cell);
@@ -499,11 +540,12 @@ function createChartSheetPlaceholder(
 export function adaptBiff8Sheet(
   source: Biff8Workbook,
   descriptor: Biff8SheetDescriptor,
+  numberLocale?: string,
 ): SpreadsheetSheet | undefined {
   const worksheet = source.worksheets.find(
     (sheet) => sheet.descriptor.id === descriptor.id,
   );
-  if (worksheet) return adaptWorksheet(worksheet, source);
+  if (worksheet) return adaptWorksheet(worksheet, source, numberLocale);
   if (descriptor.type !== 'chart') return undefined;
   return createChartSheetPlaceholder(descriptor);
 }
@@ -512,6 +554,7 @@ export function adaptBiff8Sheet(
 export function adaptBiff8WorksheetSparse(
   workbook: Biff8Workbook,
   sheet: Biff8Worksheet,
+  numberLocale?: string,
 ) {
   const { maxRow, maxColumn } = computeUsedRange(sheet);
   const maxDigitWidth = resolveMaxDigitWidth(workbook.globals.fonts[0]);
@@ -542,7 +585,14 @@ export function adaptBiff8WorksheetSparse(
     }
   });
   const cells = sheet.cells.map((cell) =>
-    adaptBiff8Cell(cell, cell.row, cell.column, undefined, workbook),
+    adaptBiff8Cell(
+      cell,
+      cell.row,
+      cell.column,
+      undefined,
+      workbook,
+      numberLocale,
+    ),
   );
   const cellByAnnotationRef = new Map(cells.map((cell) => [cell.ref, cell]));
   sheet.annotations.forEach((annotation) => {
@@ -554,6 +604,7 @@ export function adaptBiff8WorksheetSparse(
         annotation.column - 1,
         undefined,
         workbook,
+        numberLocale,
       );
       cells.push(cell);
       cellByAnnotationRef.set(annotation.ref, cell);
@@ -572,6 +623,7 @@ export function adaptBiff8WorksheetSparse(
         merge.startColumn,
         columnInfo?.xfIndex,
         workbook,
+        numberLocale,
       );
       cells.push(root);
       cellByRef.set(ref, root);
@@ -628,10 +680,13 @@ export function adaptBiff8DefinedNames(globals: Biff8Workbook['globals']) {
 }
 
 /** 将 BIFF8 中间模型适配为 XLSX 预览器复用的通用工作簿。 */
-export function adaptBiff8Workbook(source: Biff8Workbook): SpreadsheetWorkbook {
+export function adaptBiff8Workbook(
+  source: Biff8Workbook,
+  numberLocale?: string,
+): SpreadsheetWorkbook {
   return {
     sheets: source.globals.sheets.flatMap((descriptor) => {
-      const sheet = adaptBiff8Sheet(source, descriptor);
+      const sheet = adaptBiff8Sheet(source, descriptor, numberLocale);
       return sheet ? [sheet] : [];
     }),
     definedNames: adaptBiff8DefinedNames(source.globals),

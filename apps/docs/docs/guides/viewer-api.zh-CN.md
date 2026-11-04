@@ -184,6 +184,9 @@ const plugins = [
 | resourcePolicy      | Office 专属限制                        | 文件大小、超时和压缩包展开限制 |
 | onWarning           | (OfficeWarning) => void                | 解析降级、字体和资源提示       |
 | onHyperlinkActivate | (OfficeHyperlinkActivateEvent) => void | 观察/阻止默认超链接导航        |
+| numberLocale        | BCP 47 字符串；默认 en-US             | 电子表格的小数/千位分隔符和本地货币                           |
+
+`numberLocale` 作用于电子表格数字格式。传 `'pt-BR'` 显示 `R$ 1.234.567,89`；未传时由格式里的 `[$SYM-LCID]` 提供语言。
 
 Office resourcePolicy 支持 maxFileBytes、timeoutMs、maxArchiveEntries、maxArchiveEntryBytes、maxArchiveInflatedBytes、maxCompressionRatio。大小以字节计，比例无单位。通用来源策略控制下载读取阶段，Office 策略控制格式解析阶段；按实际文件分布选择限制。
 

@@ -194,6 +194,9 @@ const plugins = [
 | resourcePolicy      | Office resource limits                 | File, timeout and archive-expansion limits                    |
 | onWarning           | (OfficeWarning) => void                | Recoverable parser/font/resource diagnostics                  |
 | onHyperlinkActivate | (OfficeHyperlinkActivateEvent) => void | Observe or prevent default link navigation                    |
+| numberLocale        | BCP 47 string; en-US by default        | Decimal/group separators and locale currency for spreadsheets |
+
+`numberLocale` applies to spreadsheet numeric formats. Pass `'pt-BR'` for `R$ 1.234.567,89`; without it, a `[$SYM-LCID]` format supplies its own locale.
 
 Office resourcePolicy supports maxFileBytes, timeoutMs, maxArchiveEntries, maxArchiveEntryBytes, maxArchiveInflatedBytes and maxCompressionRatio. Sizes are bytes; ratios are unitless. Generic source policies cover reading/downloading while Office policies cover parsing. Set limits based on your workload.
 

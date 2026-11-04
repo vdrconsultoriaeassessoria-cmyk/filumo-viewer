@@ -43,6 +43,8 @@ export type OfficeSourcePreviewContext = {
   emitPartial(preview: OfficeFileViewerPreviewState): void;
   /** 当前解析会话采用的可选资源上限。 */
   resourcePolicy?: OfficeParseResourcePolicy;
+  /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+  numberLocale?: string;
   /** 大 OOXML 文件需要在 Worker 长期持有 Reader 时使用的可选客户端。 */
   workerSourceClient?: WorkerSourceClient;
 };
@@ -210,6 +212,7 @@ export function createOfficeBuiltInParserPlugin(
         emitProgress: () => undefined,
         emitPartial: () => undefined,
         resourcePolicy: input.options.resourcePolicy,
+        numberLocale: input.options.numberLocale,
         workerSourceClient,
       };
       let handle;

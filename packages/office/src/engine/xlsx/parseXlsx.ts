@@ -56,6 +56,7 @@ function buildPackageState(
     mediaByPath: media.byPath,
     mediaByName: media.byName,
     theme: readOfficeTheme(readXml(entries, 'xl/theme/theme1.xml')),
+    date1904: false,
   };
 }
 
@@ -80,6 +81,7 @@ export async function parseXlsx(
   file: File,
   signal?: AbortSignal,
   resourcePolicy?: OfficeArchiveResourcePolicy,
+  numberLocale?: string,
 ): Promise<XlsxWorkbook> {
   // sharedStrings 和 styles 是全工作簿共享数据，先解析后再逐个 sheet 套用。
   throwIfXlsxParseAborted(signal);
@@ -97,6 +99,14 @@ export async function parseXlsx(
     packageState.theme,
   );
   const workbookDoc = parseXml(workbookXml);
+  const workbookPr = childByLocalName(
+    workbookDoc.documentElement,
+    'workbookPr',
+  );
+  packageState.date1904 =
+    attr(workbookPr, 'date1904') === '1' ||
+    attr(workbookPr, 'date1904') === 'true';
+  packageState.numberLocale = numberLocale;
   const definedNames = Object.fromEntries(
     descendantsByLocalName(workbookDoc.documentElement, 'definedName')
       .map((node) => [attr(node, 'name'), node.textContent?.trim()] as const)
@@ -171,7 +181,7 @@ export async function parseXlsx(
 /** 通过统一运行时合同解析 XLSX，并输出完整工作簿模型。 */
 export const runXlsxParser: OfficeFormatParser = async (
   file,
-  { signal, resourcePolicy },
+  { signal, resourcePolicy, numberLocale },
   sink,
 ) => {
   sink.progress({
@@ -179,7 +189,7 @@ export const runXlsxParser: OfficeFormatParser = async (
     percent: 0.05,
     message: '正在解析文件',
   });
-  const workbook = await parseXlsx(file, signal, resourcePolicy);
+  const workbook = await parseXlsx(file, signal, resourcePolicy, numberLocale);
   throwIfParseAborted(signal);
   await sink.parsed({ kind: 'xlsx', workbook });
   await sink.complete();

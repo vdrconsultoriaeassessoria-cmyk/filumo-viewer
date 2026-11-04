@@ -51,6 +51,8 @@ export type XlsStructure = {
   fileSize: number;
   /** 主文档数据流大小，单位为字节。 */
   mainStreamSize: number;
+  /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+  numberLocale?: string;
 };
 
 /** 附带性能档案的 XLS 复合文档读取器。 */
@@ -172,6 +174,7 @@ export async function readXlsStructure(
   archive: ProfiledXlsArchive,
   sessionId: string,
   signal?: AbortSignal,
+  numberLocale?: string,
 ): Promise<{ structure: XlsStructure; requiresSource: boolean }> {
   const workbookStream = archive.reader.openStream('Workbook', 'Book');
   if (!workbookStream) {
@@ -226,6 +229,7 @@ export async function readXlsStructure(
       reader: archive.reader,
       workbookStream,
       globals,
+      numberLocale,
       descriptors,
       sharedStrings: createBiff8SharedStringSource(globals.sharedStrings),
       fileSize: archive.fileSize,

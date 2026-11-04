@@ -49,6 +49,8 @@ export type OfficeParseOptions = {
   workerFactory?: () => Worker;
   /** 宿主可选配置的资源上限；未提供时不限制文件大小或解析时长。 */
   resourcePolicy?: OfficeParseResourcePolicy;
+  /** 电子表格数字格式使用的 BCP 47 语言；默认 en-US。 */
+  numberLocale?: string;
   /** 当前线程使用的格式插件解析器查询入口。 */
   pluginRegistry?: OfficePluginResolver;
 };
