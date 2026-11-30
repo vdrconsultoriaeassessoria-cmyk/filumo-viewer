@@ -6,22 +6,22 @@
 <a href="https://gyxing.github.io/filumo-viewer/docs" target="_blank" rel="noopener noreferrer">对接文档</a>
 </p>
 
-Filumo 十类格式插件的标准预设与工厂聚合入口。适合需要完整格式支持的宿主，实际查看器仍由 DOM 或框架适配包创建。
+Filumo 统一分发包，提供 DOM、React、Vue 3、Vue 2 和十类格式的独立入口。宿主只安装一个 Filumo 包，按入口选择需要的框架与格式。
 
-本文档对应 **0.1.0**。以下命令展示 npm 发布后的消费方式；从当前源码工作区使用时，请先按接入指南构建各包。
+本文档对应 **0.1.2**。以下命令展示 npm 发布后的消费方式；从当前源码工作区使用时，请先按接入指南构建各包。
 
 ## 主要能力
 
 - standardPlugins 是只读插件数组，不是需要调用的函数。
 - 聚合 Office、Text、JSON、Markdown、Image、PDF、CSV、XML、Code、Archive，格式实现仍在打开对应文件后加载。
-- 安装本包会安装所有格式依赖；只需要部分格式时，分别安装并注册对应的独立包。
+- 本包包含各格式的独立 ESM、Worker、资源及声明文件，运行依赖仅保留第三方库。静态子入口选择格式，打开文件时继续异步加载对应引擎。
 
 ## 安装
 
 ```sh
-pnpm add @filumo/dom @filumo/viewer
+pnpm add @filumo/viewer
 # 或使用 npm
-npm install @filumo/dom @filumo/viewer
+npm install @filumo/viewer
 ```
 
 ## 最小接入
@@ -32,7 +32,7 @@ npm install @filumo/dom @filumo/viewer
 ```
 
 ```ts
-import { createViewer } from '@filumo/dom';
+import { createViewer } from '@filumo/viewer/dom';
 import { standardPlugins } from '@filumo/viewer';
 
 const container = document.getElementById('viewer');
@@ -87,15 +87,15 @@ const plugins = [
 ];
 ```
 
-plugins 交给 DOM 或适配组件。标准数组内的 pdf() 默认使用包内资源；上例选择自定义 assetsBaseUrl 时，宿主才负责该外部目录的部署。只需要部分格式时，请直接安装对应格式包。
+plugins 交给 DOM 或适配组件。标准数组内的 pdf() 默认使用包内资源；上例选择自定义 assetsBaseUrl 时，宿主才负责该外部目录的部署。需要限定生产格式时只注册相应子入口；独立包模式可按需安装格式包。
 
 ## 样式与资源
 
 默认使用各格式的自动样式。external 模式加载 DOM、Office、Text、JSON、Markdown、Image、PDF、CSV、XML、Code、Archive 的 styles.css；本包不存在 @filumo/viewer/styles.css。
 
-选择 external 时，宿主应将实际导入样式的包声明为直接依赖，不依赖包管理器的依赖提升。默认 auto 接入不需要为了导入这些样式再逐个安装格式包。
+统一包的 external 样式从 @filumo/viewer/dom/styles.css、@filumo/viewer/office/styles.css 等公开子入口导入；Office 图片弹层另导入 @filumo/viewer/image/styles.css。独立包模式才需要逐包声明实际 CSS 来源依赖。
 
-Worker 需要保留所属包 worker.js 与 worker-chunks 的相对结构；PDF 默认集成同版本引擎、字体、CMap、WASM、ICC 和文字层样式，外部资源覆盖是可选高级配置。本包不包含编辑、保存、OCR 或转换，也不导出 createViewer，createViewer 来自 DOM 包。
+Worker 需要保留所属包 worker.js 与 worker-chunks 的相对结构；PDF 默认集成同版本引擎、字体、CMap、WASM、ICC 和文字层样式，外部资源覆盖是可选高级配置。本包不包含编辑、保存、OCR 或转换；createViewer 从 @filumo/viewer/dom 导入，框架组件从对应框架子入口导入。
 
 ## 输入与运行环境
 
@@ -105,9 +105,16 @@ Worker 需要保留所属包 worker.js 与 worker-chunks 的相对结构；PDF �
 
 ## 公开入口
 
-| 公开入口         | 用途                                   |
-| ---------------- | -------------------------------------- |
-| `@filumo/viewer` | standardPlugins 只读数组与十个格式工厂 |
+| 公开入口                     | 用途                                   |
+| ---------------------------- | -------------------------------------- |
+| `@filumo/viewer`             | standardPlugins 只读数组与十个格式工厂 |
+| `@filumo/viewer/dom`         | 原生 createViewer 与句柄类型           |
+| `@filumo/viewer/react`       | React DocumentViewer 与框架图标类型    |
+| `@filumo/viewer/vue`         | Vue 3 DocumentViewer                   |
+| `@filumo/viewer/vue2`        | Vue 2 DocumentViewer                   |
+| `@filumo/viewer/office`      | Office 插件工厂与公开类型              |
+| `@filumo/viewer/pdf`         | PDF 插件工厂与公开类型                 |
+| `@filumo/viewer/archive/zip` | 独立 ZIP 插件入口                      |
 
 未列出的包内路径不是稳定公共 API。独立格式不依赖 React/Vue 适配层，宿主只安装实际需要的格式和适配包。
 
@@ -149,3 +156,32 @@ Worker 需要保留所属包 worker.js 与 worker-chunks 的相对结构；PDF �
 - [项目变更记录](https://github.com/gyxing/filumo-viewer/blob/master/CHANGELOG.md)
 - [问题反馈](https://github.com/gyxing/filumo-viewer/issues)
 - [MIT 许可证](https://github.com/gyxing/filumo-viewer/blob/master/packages/viewer/LICENSE)
+
+## 按框架和格式选择入口
+
+```tsx
+import { DocumentViewer, type ToolbarAction } from '@filumo/viewer/react';
+import { office } from '@filumo/viewer/office';
+import { pdf } from '@filumo/viewer/pdf';
+import { csv } from '@filumo/viewer/csv';
+import { zip } from '@filumo/viewer/archive/zip';
+
+const plugins = [office(), pdf(), csv(), zip()];
+<DocumentViewer plugins={plugins} source={file} />;
+```
+
+原生 JavaScript 从 `@filumo/viewer/dom` 导入 createViewer。Vue 3 从 `@filumo/viewer/vue` 导入 DocumentViewer，Vue 2 从 `@filumo/viewer/vue2` 导入。各适配入口导出自己的 ToolbarAction、ViewOptions、ViewerConfiguration 和 ViewerHandle 类型，宿主工具栏图标沿用对应框架的渲染方式。
+
+React 与 React DOM 要求 18 或 19，Vue 3 要求 3.3 及以上，Vue 2 支持 2.6.14/2.7.16 兼容范围。它们作为可选 peer 依赖，宿主选择对应框架版本。
+
+所有独立包公开子入口按模块名加前缀导出，例如 `@filumo/viewer/pdf/assets`、`@filumo/viewer/pdf/worker.js`、`@filumo/viewer/office/styles.css`、`@filumo/viewer/archive/zip`。需要受控静态样式时按实际格式导入 CSS。
+
+完整格式预设通过根入口的 standardPlugins 使用。需要限定生产格式时，显式导入并注册对应子入口。单个发布包包含全部可选文件，安装体积与宿主生产输出分别评估，资源输出由真实引用决定。Umi/Webpack 使用静态子入口和既有懒加载即可接入，MFSU 的缓存及宿主 React 实例由宿主按自身构建边界配置。
+
+源码构建运行 `node scripts/build/packages.mjs viewer`，自动构建内部模块并生成自包含分发。维护验证可运行 `node scripts/testing/check-unified-viewer.mjs react`，只检查实际打包安装后的 React 与 Office/PDF/CSV/ZIP 组合，其他场景可指定 pdf、vue3、vue2。
+
+## 远程 Office 按需读取
+
+远程 DOCX/DOCM/DOTX、XLSX/XLSM/XLTX、PPTX/PPTM/POTX 在具备可靠区间能力时直接读取必要的容器目录和内容，主线程和 Worker 均复用原来源的鉴权与缓存。GET 来源需要服务端返回合法 206，并向浏览器暴露 Content-Range、ETag 等响应头；返回 200 时复用同一次完整响应。旧二进制 Office 格式继续使用原读取路径，本地文件保留当前策略。
+
+查看器 getSnapshot/onStateChange 在视图挂载完成后才发布 ready，挂载失败发布 error。分页和资源仍可继续渐进加载。采用外置 Office Worker 时需和主包来自同一构建，避免协议不匹配。

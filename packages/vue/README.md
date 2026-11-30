@@ -10,7 +10,7 @@ Vue 3 document viewer adapter for Filumo, with typed component methods, plugin-b
 
 A Filumo adapter for Vue 3 using Composition API and native render functions. The component itself does not require an additional SFC compilation plugin.
 
-This documentation covers **0.1.0**. The commands below describe consumption after publication to npm. When using this source workspace, build the packages first as described in the integration guide.
+This documentation covers **0.1.2**. The commands below describe consumption after publication to npm. When using this source workspace, build the packages first as described in the integration guide.
 
 ## Features
 
@@ -141,3 +141,9 @@ The current package is bold. Each package is published independently. Package na
 - [Changelog](https://github.com/gyxing/filumo-viewer/blob/master/CHANGELOG.md)
 - [Report an issue](https://github.com/gyxing/filumo-viewer/issues)
 - [MIT license](https://github.com/gyxing/filumo-viewer/blob/master/packages/vue/LICENSE)
+
+## Custom toolbar icons
+
+Import ToolbarAction from @filumo/vue and use icon: context => h(MyIcon), or pass a native ToolbarIcon object. The render function creates independent VNodes for each placement and may read reactive host state. Teleport preserves application context and provide/inject. Root class and other attributes still apply to the viewer container. undefined keeps the default, null suppresses the icon. ToolbarIconRenderer and framework-aware configuration/update types are exported. getCapabilities() exposes normalized DOM capabilities.
+
+See the Chinese README and exported types for full usage examples.
