@@ -22,6 +22,7 @@ import { preparePackageMetadata, readPackageMetadata } from './metadata.mjs';
 import { copyPdfAssets, pdfEntryAssetsPlugin } from './pdf-assets.mjs';
 import { serializeStyles } from './style-order.mjs';
 import { stylePlugin } from './styles.mjs';
+import { buildViewerDistribution } from './viewer-distribution.mjs';
 import { buildFormatWorker, buildOfficeWorker } from './worker.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -136,12 +137,24 @@ for (const name of names) {
     { cwd: ROOT, stdio: 'inherit' },
   );
   await normalizeDeclarations(output);
-  const workerMetafile =
+  let workerMetafile =
     name === 'office'
       ? await buildOfficeWorker(directory, ROOT)
       : definition.workerEntry
       ? await buildFormatWorker(directory, ROOT, definition.workerEntry)
       : undefined;
+  if (name === 'archive') {
+    const zipWorker = await buildFormatWorker(
+      directory,
+      ROOT,
+      'src/worker/zip-entry.ts',
+      'zip-worker',
+    );
+    workerMetafile = {
+      inputs: { ...workerMetafile?.inputs, ...zipWorker.inputs },
+      outputs: { ...workerMetafile?.outputs, ...zipWorker.outputs },
+    };
+  }
   const pdfAssets =
     definition.assetStrategy === 'pdfjs'
       ? await copyPdfAssets(directory, output, metadata.styleScope)
@@ -190,6 +203,14 @@ for (const name of names) {
     ) + '\n',
     'utf8',
   );
+  if (name === 'viewer')
+    await buildViewerDistribution(
+      ROOT,
+      output,
+      Object.keys(manifests.viewer.devDependencies ?? {})
+        .filter((dependency) => dependency.startsWith('@filumo/'))
+        .map((dependency) => dependency.slice('@filumo/'.length)),
+    );
   console.log(
     '已构建 ' + metadata.name + '（自动样式 ' + styles.size + ' 组）',
   );

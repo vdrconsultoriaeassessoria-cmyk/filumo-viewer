@@ -1,5 +1,7 @@
 # @filumo/office
 
+ViewOptions 支持 zoomMode 和 fitMaxZoom，Word、Excel 默认 100%，PPT 默认整页适应。Word 和 PPT 支持既有 fit-page，各 Office 格式支持 fit-width。自动上限至少 25%，手动比例仍使用 25%至 300%的范围，普通选项更新保留用户手动缩放。
+
 <p>
 <a href="https://github.com/gyxing/filumo-viewer/blob/master/packages/office/README.md">English</a> | <strong>简体中文</strong> ·
 <a href="https://gyxing.github.io/filumo-viewer/playground" target="_blank" rel="noopener noreferrer">在线示例</a> ·
@@ -8,7 +10,7 @@
 
 以原生 DOM 提供 Word、Excel、PowerPoint 只读预览，不要求宿主安装 React/Vue，也不依赖服务端格式转换。
 
-本文档对应 **0.1.0**。以下命令展示 npm 发布后的消费方式；从当前源码工作区使用时，请先按接入指南构建各包。
+本文档对应 **0.1.2**。以下命令展示 npm 发布后的消费方式；从当前源码工作区使用时，请先按接入指南构建各包。
 
 ## 主要能力
 
@@ -165,3 +167,9 @@ import '@filumo/image/styles.css';
 - [项目变更记录](https://github.com/gyxing/filumo-viewer/blob/master/CHANGELOG.md)
 - [问题反馈](https://github.com/gyxing/filumo-viewer/issues)
 - [MIT 许可证](https://github.com/gyxing/filumo-viewer/blob/master/packages/office/LICENSE)
+
+## 远程 Office 按需读取
+
+远程 DOCX/DOCM/DOTX、XLSX/XLSM/XLTX、PPTX/PPTM/POTX 在具备可靠区间能力时直接读取必要的容器目录和内容，主线程和 Worker 均复用原来源的鉴权与缓存。GET 来源需要服务端返回合法 206，并向浏览器暴露 Content-Range、ETag 等响应头；返回 200 时复用同一次完整响应。旧二进制 Office 格式继续使用原读取路径，本地文件保留当前策略。
+
+查看器 getSnapshot/onStateChange 在视图挂载完成后才发布 ready，挂载失败发布 error。分页和资源仍可继续渐进加载。采用外置 Office Worker 时需和主包来自同一构建，避免协议不匹配。
